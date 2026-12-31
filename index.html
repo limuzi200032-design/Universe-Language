@@ -1,0 +1,1058 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>穹音语（Kosm-on）与星轨铭文 — 程序化学习</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Fonts: Inter & Space Mono / Noto Sans SC -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Noto+Sans+SC:wght@300;400;500;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --bg-deep: #07090F;
+      --bg-panel: rgba(12, 18, 30, 0.72);
+      --cyan: #00F0FF;
+      --cyan-dim: rgba(0, 240, 255, 0.16);
+      --cyan-glow: rgba(0, 240, 255, 0.45);
+      --text-main: #E6F4F8;
+      --text-muted: #7B96A8;
+      --border-subtle: rgba(0, 240, 255, 0.18);
+      --danger: #FF5E7E;
+      --success: #00F5A0;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg-deep);
+      color: var(--text-main);
+      font-family: 'Inter', 'Noto Sans SC', system-ui, -apple-system, sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    .font-mono-tech {
+      font-family: 'Space Mono', monospace;
+    }
+
+    /* 细腻的深空网格背景 */
+    .bg-grid {
+      background-image:
+        linear-gradient(to right, rgba(0, 240, 255, 0.035) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(0, 240, 255, 0.035) 1px, transparent 1px);
+      background-size: 48px 48px;
+    }
+
+    /* 星尘画布 */
+    #starfield {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    /* 呼吸灯发光动画 */
+    @keyframes pulse-glow {
+      0%, 100% {
+        text-shadow: 0 0 8px rgba(0, 240, 255, 0.45), 0 0 22px rgba(0, 240, 255, 0.22);
+        opacity: 0.92;
+      }
+      50% {
+        text-shadow: 0 0 14px rgba(0, 240, 255, 0.85), 0 0 36px rgba(0, 240, 255, 0.45);
+        opacity: 1;
+      }
+    }
+
+    @keyframes border-breathe {
+      0%, 100% {
+        box-shadow: 0 0 0 1px rgba(0, 240, 255, 0.16), 0 0 24px rgba(0, 240, 255, 0.04);
+      }
+      50% {
+        box-shadow: 0 0 0 1px rgba(0, 240, 255, 0.36), 0 0 36px rgba(0, 240, 255, 0.12);
+      }
+    }
+
+    @keyframes float-slow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-4px); }
+    }
+
+    @keyframes fade-in-up {
+      from {
+        opacity: 0;
+        transform: translateY(12px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .glow-text {
+      animation: pulse-glow 3.4s ease-in-out infinite;
+    }
+
+    .glass-panel {
+      background: var(--bg-panel);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border-subtle);
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+    }
+
+    .glass-panel-glow {
+      animation: border-breathe 4.5s ease-in-out infinite;
+    }
+
+    .float-symbol {
+      animation: float-slow 4s ease-in-out infinite;
+    }
+
+    .animate-in {
+      animation: fade-in-up 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* 自定义滚动条 */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(7, 9, 15, 0.8);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(0, 240, 255, 0.25);
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(0, 240, 255, 0.48);
+    }
+
+    /* 交互按钮微动效 */
+    .btn-cyan {
+      background: linear-gradient(135deg, rgba(0, 240, 255, 0.18), rgba(0, 140, 255, 0.12));
+      border: 1px solid rgba(0, 240, 255, 0.45);
+      color: #E6F9FF;
+      transition: all 0.2s ease;
+    }
+    .btn-cyan:hover:not(:disabled) {
+      background: linear-gradient(135deg, rgba(0, 240, 255, 0.3), rgba(0, 140, 255, 0.22));
+      box-shadow: 0 0 20px rgba(0, 240, 255, 0.32);
+      transform: translateY(-1px);
+    }
+    .btn-cyan:active:not(:disabled) {
+      transform: translateY(0px) scale(0.98);
+    }
+    .btn-cyan:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+      filter: grayscale(0.4);
+    }
+
+    .glyph-card {
+      background: rgba(9, 15, 26, 0.78);
+      border: 1px solid rgba(0, 240, 255, 0.16);
+      transition: all 0.24s ease;
+    }
+    .glyph-card:hover {
+      border-color: rgba(0, 240, 255, 0.52);
+      background: rgba(0, 240, 255, 0.06);
+      transform: translateY(-2px);
+    }
+
+    .quiz-option {
+      background: rgba(11, 17, 30, 0.85);
+      border: 1px solid rgba(123, 150, 168, 0.28);
+      transition: all 0.2s ease;
+    }
+    .quiz-option:hover:not(:disabled) {
+      border-color: rgba(0, 240, 255, 0.6);
+      background: rgba(0, 240, 255, 0.07);
+    }
+    .quiz-option.correct {
+      border-color: var(--success);
+      background: rgba(0, 245, 160, 0.12);
+      box-shadow: 0 0 18px rgba(0, 245, 160, 0.22);
+    }
+    .quiz-option.wrong {
+      border-color: var(--danger);
+      background: rgba(255, 94, 126, 0.12);
+    }
+    .quiz-option.selected {
+      border-color: var(--cyan);
+      background: rgba(0, 240, 255, 0.14);
+    }
+  </style>
+</head>
+<body class="bg-grid relative selection:bg-cyan-400/30 selection:text-cyan-100">
+  <!-- 背景星尘画布 -->
+  <canvas id="starfield"></canvas>
+
+  <!-- 顶部主容器 -->
+  <div class="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 py-5 sm:py-8 flex flex-col gap-6">
+
+    <!-- Header -->
+    <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-cyan-400/15">
+      <div>
+        <div class="flex items-center gap-2.5">
+          <span class="inline-flex h-2.5 w-2.5 rounded-full bg-[#00F0FF] shadow-[0_0_12px_#00F0FF] animate-pulse"></span>
+          <span class="font-mono-tech text-xs tracking-[0.22em] text-cyan-300/80 uppercase">Programmed Learning · v1.0</span>
+        </div>
+        <h1 class="text-2xl sm:text-3xl font-bold tracking-wide mt-1 text-white">
+          穹音语 <span class="text-[#00F0FF] font-light glow-text">Kosm-on</span>
+          <span class="text-slate-400 font-light text-lg sm:text-xl">与星轨铭文</span>
+        </h1>
+      </div>
+
+      <!-- 视图切换：学习模式 / 自由沙盒 -->
+      <div class="flex items-center gap-2 self-start sm:self-auto bg-slate-900/70 p-1 rounded-xl border border-cyan-400/20">
+        <button id="tab-learn" onclick="switchMode('learn')" class="px-4 py-2 rounded-lg text-sm font-medium transition-all bg-cyan-400/20 text-[#00F0FF] border border-cyan-400/40">
+          程序化学习
+        </button>
+        <button id="tab-sandbox" onclick="switchMode('sandbox')" class="px-4 py-2 rounded-lg text-sm font-medium transition-all text-slate-300 hover:text-white border border-transparent">
+          星轨合成沙盒
+        </button>
+      </div>
+    </header>
+
+    <!-- 进度条与关卡导航（仅在学习模式显示） -->
+    <section id="progress-section" class="glass-panel rounded-2xl p-4 sm:p-5">
+      <div class="flex items-center justify-between text-xs sm:text-sm mb-3">
+        <span class="text-slate-300 font-medium">
+          学习进度：<span id="progress-text" class="text-[#00F0FF] font-mono-tech">1 / 6</span> 帧
+        </span>
+        <span id="mastery-badge" class="font-mono-tech text-xs px-2.5 py-1 rounded-full bg-cyan-400/10 text-cyan-300 border border-cyan-400/25">
+          已掌握 0 / 6
+        </span>
+      </div>
+
+      <!-- 线性进度条 -->
+      <div class="w-full h-1.5 bg-slate-800/90 rounded-full overflow-hidden mb-4">
+        <div id="progress-bar" class="h-full bg-gradient-to-r from-cyan-400 to-sky-300 rounded-full transition-all duration-500 shadow-[0_0_12px_rgba(0,240,255,0.65)]" style="width: 16.66%"></div>
+      </div>
+
+      <!-- 6个关卡导航节点 -->
+      <div id="step-nav" class="grid grid-cols-3 sm:grid-cols-6 gap-2"></div>
+    </section>
+
+    <!-- 主内容区域：学习帧 -->
+    <main id="learn-view" class="flex flex-col gap-6 animate-in">
+      <!-- 动态渲染的 Frame 卡片 -->
+      <div id="frame-container" class="glass-panel glass-panel-glow rounded-2xl p-5 sm:p-8"></div>
+
+      <!-- 底部帧导航栏 -->
+      <div class="flex items-center justify-between gap-4">
+        <button id="btn-prev" onclick="goPrevFrame()" class="px-5 py-2.5 rounded-xl text-sm font-medium border border-slate-700 text-slate-300 hover:border-cyan-400/40 hover:text-white transition-all disabled:opacity-30 disabled:cursor-not-allowed">
+          ← 上一帧
+        </button>
+
+        <div class="text-xs text-slate-400 hidden sm:block text-center">
+          遵循小步子原则 · 答对本题即可解锁下一帧
+        </div>
+
+        <button id="btn-next" onclick="goNextFrame()" class="btn-cyan px-6 py-2.5 rounded-xl text-sm font-semibold">
+          下一帧 →
+        </button>
+      </div>
+    </main>
+
+    <!-- 主内容区域：星轨铭文合成器 / 翻译沙盒 -->
+    <section id="sandbox-view" class="hidden flex-col gap-6 animate-in">
+      <div class="glass-panel glass-panel-glow rounded-2xl p-5 sm:p-8">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
+          <div>
+            <h2 class="text-xl font-bold text-white flex items-center gap-2">
+              <span class="text-[#00F0FF]">✦</span> 星轨铭文合成器
+            </h2>
+            <p class="text-sm text-slate-400 mt-1">
+              自由点击下方图元、外框与修饰符，实时拼接「星轨铭文」并生成对应的「穹音语」读音与科幻频率音效。
+            </p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="loadPreset('hello')" class="text-xs px-3 py-1.5 rounded-lg border border-cyan-400/30 text-cyan-300 hover:bg-cyan-400/15 transition">
+              载入: 你好
+            </button>
+            <button onclick="loadPreset('idea')" class="text-xs px-3 py-1.5 rounded-lg border border-cyan-400/30 text-cyan-300 hover:bg-cyan-400/15 transition">
+              载入: 灵感!
+            </button>
+            <button onclick="clearSandbox()" class="text-xs px-3 py-1.5 rounded-lg border border-slate-700 text-slate-300 hover:border-rose-400/50 hover:text-rose-300 transition">
+              清空
+            </button>
+          </div>
+        </div>
+
+        <!-- 实时显示画布 -->
+        <div class="relative rounded-2xl bg-[#04060A] border border-cyan-400/30 p-6 sm:p-8 min-h-[160px] flex flex-col items-center justify-center text-center overflow-hidden">
+          <div class="absolute top-3 left-4 text-[11px] font-mono-tech tracking-widest text-cyan-400/50 uppercase">Orbital Output</div>
+          <div id="sandbox-visual" class="text-3xl sm:text-5xl tracking-[0.18em] text-[#00F0FF] glow-text font-light break-all my-3 min-h-[56px] flex items-center justify-center">
+            —
+          </div>
+          <div id="sandbox-latin" class="font-mono-tech text-sm sm:text-base text-cyan-100 mt-2">
+            点击下方图元开始编织星轨铭文
+          </div>
+          <div id="sandbox-meaning" class="text-xs sm:text-sm text-slate-400 mt-1.5 max-w-2xl">
+            实时直译解析将显示在这里
+          </div>
+        </div>
+
+        <!-- 沙盒音效与复制控制 -->
+        <div class="flex flex-wrap items-center justify-center gap-3 mt-5">
+          <button onclick="playSandboxAudio()" class="btn-cyan px-6 py-2.5 rounded-xl text-sm font-medium flex items-center gap-2">
+            <span>🔊</span> 播放宇宙语合成音效
+          </button>
+          <button onclick="undoSandbox()" class="px-4 py-2.5 rounded-xl text-sm border border-slate-700 text-slate-300 hover:border-cyan-400/40 hover:text-white transition">
+            撤销上一步
+          </button>
+          <button onclick="copySandboxText()" class="px-4 py-2.5 rounded-xl text-sm border border-slate-700 text-slate-300 hover:border-cyan-400/40 hover:text-white transition">
+            复制铭文
+          </button>
+        </div>
+
+        <!-- 消息提示（替代 alert） -->
+        <div id="sandbox-toast" class="text-center text-xs text-[#00F5A0] mt-2 h-4 opacity-0 transition-opacity"></div>
+
+        <!-- 图元选择器 -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-6">
+          <!-- 1. 物质核心（元音） -->
+          <div class="bg-slate-900/50 rounded-xl p-4 border border-cyan-400/15">
+            <h3 class="text-xs font-mono-tech text-cyan-300/80 uppercase tracking-wider mb-3">1. 物质核心（元音）</h3>
+            <div class="grid grid-cols-2 gap-2" id="sb-vowels"></div>
+          </div>
+
+          <!-- 2. 动作场域（辅音） -->
+          <div class="bg-slate-900/50 rounded-xl p-4 border border-cyan-400/15">
+            <h3 class="text-xs font-mono-tech text-cyan-300/80 uppercase tracking-wider mb-3">2. 动作场域（辅音）</h3>
+            <div class="grid grid-cols-2 gap-2" id="sb-consonants"></div>
+          </div>
+
+          <!-- 3. 光距外框（时态） -->
+          <div class="bg-slate-900/50 rounded-xl p-4 border border-cyan-400/15">
+            <h3 class="text-xs font-mono-tech text-cyan-300/80 uppercase tracking-wider mb-3">3. 光距外框（包裹当前句）</h3>
+            <div class="grid grid-cols-3 gap-2" id="sb-distance"></div>
+          </div>
+
+          <!-- 4. 多普勒调 / 密度 / 共振 -->
+          <div class="bg-slate-900/50 rounded-xl p-4 border border-cyan-400/15">
+            <h3 class="text-xs font-mono-tech text-cyan-300/80 uppercase tracking-wider mb-3">4. 趋势 · 密度 · 情绪共振</h3>
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2" id="sb-modifiers"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 页脚 -->
+    <footer class="text-center text-xs text-slate-500 py-4 border-t border-cyan-400/10">
+      穹音语 Kosm-on · 深空极简科幻语言程序化学习实验
+    </footer>
+  </div>
+
+  <script>
+    // =========================================================
+    // 1. 背景星尘粒子系统（Canvas 自适应）
+    // =========================================================
+    const canvas = document.getElementById('starfield');
+    const ctx = canvas.getContext('2d');
+    let stars = [];
+
+    function resizeStarfield() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      const count = Math.min(120, Math.floor((canvas.width * canvas.height) / 11000));
+      stars = Array.from({ length: count }, () => ({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height,
+        r: Math.random() * 1.4 + 0.3,
+        alpha: Math.random() * 0.65 + 0.15,
+        speed: Math.random() * 0.008 + 0.003,
+        phase: Math.random() * Math.PI * 2,
+        cyan: Math.random() > 0.72
+      }));
+    }
+
+    function drawStarfield(time) {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      for (const s of stars) {
+        const twinkle = s.alpha + Math.sin(time * s.speed + s.phase) * 0.25;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        ctx.fillStyle = s.cyan
+          ? `rgba(0, 240, 255, ${Math.max(0.05, Math.min(0.95, twinkle))})`
+          : `rgba(220, 242, 255, ${Math.max(0.05, Math.min(0.85, twinkle))})`;
+        ctx.fill();
+      }
+      requestAnimationFrame(drawStarfield);
+    }
+
+    window.addEventListener('resize', resizeStarfield);
+    window.addEventListener('load', () => {
+      resizeStarfield();
+      requestAnimationFrame(drawStarfield);
+    });
+
+    // =========================================================
+    // 2. Web Audio API 宇宙语多普勒音效合成器
+    // =========================================================
+    let audioCtx = null;
+
+    function getAudioCtx() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AC();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+      return audioCtx;
+    }
+
+    /**
+     * 播放单个科幻音素音效
+     * @param {Object} opts - freq, endFreq, type, duration, vibrato
+     */
+    function playSynthTone({ freq = 220, endFreq = null, type = 'sine', duration = 0.45, vibrato = false, delay = 0 }) {
+      try {
+        const ac = getAudioCtx();
+        const now = ac.currentTime + delay;
+
+        const osc = ac.createOscillator();
+        const gain = ac.createGain();
+
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (endFreq && endFreq !== freq) {
+          osc.frequency.exponentialRampToValueAtTime(endFreq, now + duration);
+        }
+
+        // 颤音/共振效果（用于 v 或 -vvv）
+        if (vibrato) {
+          const lfo = ac.createOscillator();
+          const lfoGain = ac.createGain();
+          lfo.frequency.setValueAtTime(14, now);
+          lfoGain.gain.setValueAtTime(freq * 0.08, now);
+          lfo.connect(lfoGain);
+          lfoGain.connect(osc.frequency);
+          lfo.start(now);
+          lfo.stop(now + duration + 0.05);
+        }
+
+        // 平滑包络线，避免爆音
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.16, now + 0.04);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+        osc.connect(gain);
+        gain.connect(ac.destination);
+
+        osc.start(now);
+        osc.stop(now + duration + 0.05);
+      } catch (e) {
+        console.warn('Audio playback skipped:', e);
+      }
+    }
+
+    // 预设音素音效映射
+    function playSoundByKey(key) {
+      const map = {
+        a: { freq: 165, endFreq: 160, type: 'triangle', duration: 0.48 },
+        o: { freq: 240, endFreq: 248, type: 'sine', duration: 0.55 },
+        u: { freq: 110, endFreq: 98, type: 'sine', duration: 0.62 },
+        i: { freq: 620, endFreq: 680, type: 'sine', duration: 0.42 },
+        k: { freq: 340, endFreq: 95, type: 'sawtooth', duration: 0.22 },
+        s: { freq: 480, endFreq: 260, type: 'triangle', duration: 0.45 },
+        v: { freq: 280, endFreq: 310, type: 'sine', duration: 0.55, vibrato: true },
+        n: { freq: 196, endFreq: 196, type: 'sine', duration: 0.6 },
+        up: { freq: 220, endFreq: 520, type: 'sine', duration: 0.55 },
+        flat: { freq: 310, endFreq: 310, type: 'sine', duration: 0.55 },
+        down: { freq: 480, endFreq: 165, type: 'sine', duration: 0.6 },
+        zi: { freq: 520, endFreq: 540, type: 'triangle', duration: 0.18 },
+        nu: { freq: 360, endFreq: 390, type: 'sine', duration: 0.3 },
+        or: { freq: 180, endFreq: 140, type: 'sine', duration: 0.65 },
+        m: { freq: 240, endFreq: 280, type: 'triangle', duration: 0.45 },
+        vvv: { freq: 360, endFreq: 420, type: 'sine', duration: 0.7, vibrato: true }
+      };
+
+      if (key === 'm') {
+        // 聚落复数：三连和弦脉冲
+        playSynthTone({ freq: 220, type: 'sine', duration: 0.35, delay: 0 });
+        playSynthTone({ freq: 330, type: 'sine', duration: 0.35, delay: 0.08 });
+        playSynthTone({ freq: 440, type: 'sine', duration: 0.42, delay: 0.16 });
+        return;
+      }
+
+      if (map[key]) {
+        playSynthTone(map[key]);
+      }
+    }
+
+    // 播放整句示例音效
+    function playPhraseAudio(phraseId) {
+      if (phraseId === 'hello') {
+        playSoundByKey('zi');
+        setTimeout(() => playSoundByKey('i'), 160);
+        setTimeout(() => playSoundByKey('s'), 340);
+        setTimeout(() => playSoundByKey('up'), 560);
+      } else if (phraseId === 'time') {
+        playSoundByKey('s');
+        setTimeout(() => playSoundByKey('o'), 220);
+        setTimeout(() => playSoundByKey('or'), 460);
+        setTimeout(() => playSoundByKey('down'), 720);
+      } else if (phraseId === 'idea') {
+        playSoundByKey('k');
+        setTimeout(() => playSoundByKey('zi'), 180);
+        setTimeout(() => playSoundByKey('i'), 360);
+        setTimeout(() => playSoundByKey('vvv'), 560);
+      } else if (phraseId === 'goodnight') {
+        playSoundByKey('n');
+        setTimeout(() => playSoundByKey('o'), 240);
+        setTimeout(() => playSoundByKey('u'), 520);
+        setTimeout(() => playSoundByKey('flat'), 820);
+      }
+    }
+
+    // =========================================================
+    // 3. 程序化教学课程数据（6 个渐进式 Frame）
+    // =========================================================
+    const frames = [
+      {
+        id: 1,
+        short: '核心元音',
+        title: 'Frame 1：语音与物质核心（元音）',
+        desc: '穹音语没有传统主谓宾语调，而是用 4 个基础元音直接对应宇宙中的物质形态。点击下方任意卡片即可试听它的频率。',
+        items: [
+          { symbol: '●', label: 'a / ā', sound: '开口低音', meaning: '实体 · 存在 · 星球', key: 'a' },
+          { symbol: '○', label: 'o / ō', sound: '圆唇长音', meaning: '引力 · 环绕 · 连接', key: 'o' },
+          { symbol: '◌', label: 'u / ū', sound: '深喉闷音', meaning: '虚空 · 暗物质 · 未知', key: 'u' },
+          { symbol: '✦', label: 'i / ī', sound: '尖锐高音', meaning: '光 · 信号 · 意识', key: 'i' }
+        ],
+        quiz: {
+          question: '在星轨铭文中，符号 ✦（芒星，对应高音 i / ī）代表什么？',
+          options: ['暗物质与虚空', '光、信号与意识', '实体与星球', '引力与环绕'],
+          answerIndex: 1,
+          feedbackOk: '信号锁定成功！✦ 对应尖锐高音 i / ī，象征光、信号与意识。',
+          feedbackNo: '还差一点点：● 是实体，○ 是引力，◌ 是虚空。再试一次寻找代表“光”的芒星。'
+        }
+      },
+      {
+        id: 2,
+        short: '动作场域',
+        title: 'Frame 2：物理动作场域（辅音）',
+        desc: '有了物质核心后，我们用 4 个场域辅音来描述宇宙中的物理动作。它们像力场一样包裹在核心周围。',
+        items: [
+          { symbol: '◇', label: 'k / g', sound: '爆破折点', meaning: '撞击 · 产生 · 突变', key: 'k' },
+          { symbol: '≈', label: 's / z', sound: '扩散涟漪', meaning: '扩散 · 流逝 · 传播', key: 's' },
+          { symbol: '(( ))', label: 'v / f', sound: '共振声波', meaning: '振动 · 共鸣 · 感受', key: 'v' },
+          { symbol: '━', label: 'n / m', sound: '平直锚线', meaning: '稳定 · 记忆 · 静止', key: 'n' }
+        ],
+        quiz: {
+          question: '词汇 Ī-s（星轨铭文：✦≈）由“光 ✦”与“扩散 ≈”组成，它最可能表达什么含义？',
+          options: ['沉默、结束、黑洞', '爱、问候、理解（光的传播）', '突然撞击', '永恒静止'],
+          answerIndex: 1,
+          feedbackOk: '共振正确！✦≈（Ī-s）直译为“扩散的光”，在穹音语中引申为爱、问候与理解。',
+          feedbackNo: '提示：≈ 代表“扩散、传播”。把“光”向外扩散，会是一种怎样的问候呢？'
+        }
+      },
+      {
+        id: 3,
+        short: '多普勒调',
+        title: 'Frame 3：多普勒调与趋势尾迹',
+        desc: '穹音语用声音频率的升降（红移 / 蓝移）替代传统声调，在符号右侧添加趋势尾迹来表示靠近、恒定或远离。',
+        items: [
+          { symbol: '↗', label: '升调 (蓝移)', sound: '由低滑向高', meaning: '靠近 · 正在发生', key: 'up' },
+          { symbol: '→', label: '平调 (恒定)', sound: '平稳持续', meaning: '恒定 · 永恒状态', key: 'flat' },
+          { symbol: '↘', label: '降调 (红移)', sound: '由高滑向低', meaning: '远离 · 消逝 · 过去', key: 'down' }
+        ],
+        quiz: {
+          question: '如果你想表达“一切正在消逝、向远方离去（红移）”，应该在句尾加上哪种多普勒调？',
+          options: ['↗ 升调（蓝移）', '→ 平调（恒定）', '↘ 降调（红移）'],
+          answerIndex: 2,
+          feedbackOk: '频谱校准无误！↘ 降调对应频率降低的红移现象，象征远离与消逝。',
+          feedbackNo: '想想救护车远离时声音变低的感觉，那对应的正是频率向下的趋势。'
+        }
+      },
+      {
+        id: 4,
+        short: '光距外框',
+        title: 'Frame 4：光距与空间外框（无时态）',
+        desc: '宇宙语没有“昨天 / 明天”，而是用外框表示信息传递的“光距”——事件离我们有多远。',
+        items: [
+          { symbol: '[ ◯ ]', label: 'zi-', sound: '短促清脆', meaning: '零光距：此刻、当下', key: 'zi' },
+          { symbol: '( ◯ )', label: 'nu-', sound: '柔和过渡', meaning: '近光距：刚刚、即将发生', key: 'nu' },
+          { symbol: '《 ◯ 》', label: 'ōr-', sound: '低沉悠远', meaning: '远光距：很久以前、遥远未来', key: 'or' }
+        ],
+        quiz: {
+          question: '在例句 [ ✦≈ ] ((○●)) ×○● ↗ 中，外框 [ ✦≈ ] 表示“光信号扩散”发生在什么时候？',
+          options: ['遥远的未来（远光距）', '刚刚过去（近光距）', '此刻、当下（零光距）'],
+          answerIndex: 2,
+          feedbackOk: '解析正确！方括号 [ ◯ ] 紧贴核心，代表前缀 zi-（零光距 / 此刻）。',
+          feedbackNo: '注意观察括号形状：[ ◯ ] 是紧贴实线外框，代表距离为零。'
+        }
+      },
+      {
+        id: 5,
+        short: '密度共振',
+        title: 'Frame 5：密度（复数）与情绪共振',
+        desc: '没有单复数词尾变化，只有“密度”与“共振”：聚落符号代表群体，三层波纹代表极度强烈的情感。',
+        items: [
+          { symbol: '●∴', label: '-m', sound: '三连脉冲', meaning: '聚落 / 复数（如 Ā-m 宇宙万物）', key: 'm' },
+          { symbol: '((( ... )))', label: '-vvv', sound: '强烈颤音', meaning: '剧烈情绪共振（惊喜 / 震撼）', key: 'vvv' }
+        ],
+        quiz: {
+          question: '如果一句话的最外层被三层波纹 ((( ... ))) 包裹，并且末尾带有 -vvv，说明说话者此刻处于什么状态？',
+          options: ['极度冷静、没有情绪', '强烈的情绪共振（惊喜/震撼）', '表示很久以前的事情'],
+          answerIndex: 1,
+          feedbackOk: '共振匹配！((( ... ))) 叠加 -vvv 颤音，正是宇宙语表达强烈情感的方式。',
+          feedbackNo: '提示：三层波纹就像强烈震动的声波，通常出现在充满惊喜或震撼的句子里。'
+        }
+      },
+      {
+        id: 6,
+        short: '破译实战',
+        title: 'Frame 6：星轨铭文破译实战',
+        desc: '恭喜抵达最终帧！现在请综合运用前面学到的图元、外框、多普勒调与共振规则，破译这句经典的星轨铭文。',
+        showcase: {
+          glyph: '(((  ×○●   [ ((●◇)) ]   ✦≈  )))',
+          latin: 'Kō-a  zi-kāv  īs-vvv !',
+          phraseId: 'idea'
+        },
+        quiz: {
+          question: '综合观察这句铭文：最外层有 ((( ))) 强烈震颤，中间是“此刻 [ ]”的“撞击 ◇”，末尾是“光扩散 ✦≈”。它的中文含义是？',
+          options: [
+            '你好 / 很高兴遇见你',
+            '时间过得真快 / 一切都在变化',
+            '我突然有了一个绝妙的想法！',
+            '晚安 / 陷入沉睡'
+          ],
+          answerIndex: 2,
+          feedbackOk: '破译完成！你已掌握「穹音语」与「星轨铭文」的全部核心规则，快去「星轨合成沙盒」创作你的宇宙语吧！',
+          feedbackNo: '再拆解一次：((( ))) 代表强烈惊喜，[ ((●◇)) ] 代表此刻的灵感撞击。'
+        }
+      }
+    ];
+
+    // 状态管理
+    let currentFrameIndex = 0;
+    const completedFrames = new Set();
+    let currentMode = 'learn';
+
+    // 渲染顶部关卡导航
+    function renderProgress() {
+      const total = frames.length;
+      document.getElementById('progress-text').textContent = `${currentFrameIndex + 1} / ${total}`;
+      document.getElementById('mastery-badge').textContent = `已掌握 ${completedFrames.size} / ${total}`;
+      document.getElementById('progress-bar').style.width = `${((currentFrameIndex + 1) / total) * 100}%`;
+
+      const nav = document.getElementById('step-nav');
+      nav.innerHTML = '';
+      frames.forEach((f, idx) => {
+        const isCurrent = idx === currentFrameIndex;
+        const isDone = completedFrames.has(idx);
+        const btn = document.createElement('button');
+        btn.className = `px-2 py-2 rounded-xl text-xs font-medium border transition-all flex items-center justify-center gap-1 ${
+          isCurrent
+            ? 'border-[#00F0FF] bg-cyan-400/20 text-white shadow-[0_0_12px_rgba(0,240,255,0.25)]'
+            : isDone
+            ? 'border-emerald-400/40 bg-emerald-400/10 text-emerald-300'
+            : 'border-slate-700/80 bg-slate-900/50 text-slate-400 hover:border-cyan-400/35 hover:text-slate-200'
+        }`;
+        btn.innerHTML = `<span class="font-mono-tech">${isDone ? '✓' : f.id}</span><span class="truncate">${f.short}</span>`;
+        btn.onclick = () => {
+          currentFrameIndex = idx;
+          renderFrame();
+        };
+        nav.appendChild(btn);
+      });
+    }
+
+    // 渲染当前 Frame 内容
+    function renderFrame() {
+      renderProgress();
+      const frame = frames[currentFrameIndex];
+      const container = document.getElementById('frame-container');
+      const isDone = completedFrames.has(currentFrameIndex);
+
+      let bodyHtml = `
+        <div class="animate-in">
+          <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3 mb-5">
+            <div>
+              <span class="font-mono-tech text-xs text-[#00F0FF] tracking-widest uppercase">Step 0${frame.id}</span>
+              <h2 class="text-xl sm:text-2xl font-bold text-white mt-1">${frame.title}</h2>
+              <p class="text-sm text-slate-300 mt-2 leading-relaxed max-w-3xl">${frame.desc}</p>
+            </div>
+          </div>
+      `;
+
+      // 普通概念卡片网格（Frame 1-5）
+      if (frame.items) {
+        const cols = frame.items.length === 4 ? 'sm:grid-cols-2 lg:grid-cols-4' : frame.items.length === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2';
+        bodyHtml += `<div class="grid grid-cols-1 ${cols} gap-3.5 my-6">`;
+        frame.items.forEach(item => {
+          bodyHtml += `
+            <div onclick="playSoundByKey('${item.key}')" class="glyph-card rounded-2xl p-5 cursor-pointer flex flex-col items-center text-center group">
+              <div class="text-3xl sm:text-4xl text-[#00F0FF] glow-text float-symbol my-2 select-none font-light">${item.symbol}</div>
+              <div class="font-mono-tech text-sm text-white font-semibold mt-2">${item.label}</div>
+              <div class="text-xs text-cyan-300/80 mt-1">${item.sound}</div>
+              <div class="text-xs text-slate-400 mt-1.5">${item.meaning}</div>
+              <div class="mt-3 text-[11px] px-2.5 py-1 rounded-full bg-cyan-400/10 text-cyan-300 border border-cyan-400/20 group-hover:bg-cyan-400/25 transition">
+                🔊 点击试听
+              </div>
+            </div>
+          `;
+        });
+        bodyHtml += `</div>`;
+      }
+
+      // Frame 6 实战破译展示区
+      if (frame.showcase) {
+        bodyHtml += `
+          <div class="my-6 rounded-2xl bg-[#04060A] border border-cyan-400/35 p-6 text-center">
+            <div class="text-2xl sm:text-4xl text-[#00F0FF] glow-text tracking-[0.12em] my-2 break-words">${frame.showcase.glyph}</div>
+            <div class="font-mono-tech text-sm text-cyan-100/90 mt-3">${frame.showcase.latin}</div>
+            <button onclick="playPhraseAudio('${frame.showcase.phraseId}')" class="btn-cyan mt-4 px-5 py-2 rounded-xl text-xs font-medium inline-flex items-center gap-2">
+              <span>🔊</span> 播放整句宇宙语声波
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-6 text-xs text-slate-300">
+            <div class="bg-slate-900/50 border border-slate-800 rounded-xl p-3 flex items-center justify-between gap-2">
+              <span><span class="text-[#00F0FF] mr-2">[ ✦≈ ] ((○●)) ×○● ↗</span> 你好 / 很高兴遇见你</span>
+              <button onclick="playPhraseAudio('hello')" class="text-cyan-300 hover:underline shrink-0">试听</button>
+            </div>
+            <div class="bg-slate-900/50 border border-slate-800 rounded-xl p-3 flex items-center justify-between gap-2">
+              <span><span class="text-[#00F0FF] mr-2">≈○● 《 ≈ 》 ●∴ ↘</span> 时间过得真快</span>
+              <button onclick="playPhraseAudio('time')" class="text-cyan-300 hover:underline shrink-0">试听</button>
+            </div>
+          </div>
+        `;
+      }
+
+      // 小步子即时测验区
+      bodyHtml += `
+        <div class="mt-6 pt-6 border-t border-cyan-400/15">
+          <div class="flex items-center gap-2 text-xs font-mono-tech text-cyan-300 uppercase tracking-wider mb-2">
+            <span>◈</span> 即时检验（Active Response）
+          </div>
+          <p class="text-sm sm:text-base text-white font-medium mb-4">${frame.quiz.question}</p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3" id="quiz-options">
+      `;
+
+      frame.quiz.options.forEach((opt, i) => {
+        const solvedClass = isDone && i === frame.quiz.answerIndex ? 'correct' : '';
+        bodyHtml += `
+          <button onclick="checkAnswer(${i})" data-idx="${i}" class="quiz-option ${solvedClass} rounded-xl p-3.5 text-left text-sm text-slate-200 flex items-center gap-3">
+            <span class="font-mono-tech text-xs px-2 py-0.5 rounded bg-slate-800 text-cyan-300">${String.fromCharCode(65 + i)}</span>
+            <span>${opt}</span>
+          </button>
+        `;
+      });
+
+      bodyHtml += `
+          </div>
+          <div id="quiz-feedback" class="mt-4 text-sm min-h-[24px] transition-all">
+            ${isDone ? `<span class="text-[#00F5A0]">✓ ${frame.quiz.feedbackOk}</span>` : ''}
+          </div>
+        </div>
+      </div>
+      `;
+
+      container.innerHTML = bodyHtml;
+
+      // 控制上下一帧按钮状态
+      document.getElementById('btn-prev').disabled = currentFrameIndex === 0;
+      const nextBtn = document.getElementById('btn-next');
+      if (currentFrameIndex === frames.length - 1) {
+        nextBtn.textContent = '进入星轨沙盒 ✦';
+        nextBtn.disabled = !isDone;
+      } else {
+        nextBtn.textContent = '下一帧 →';
+        nextBtn.disabled = !isDone;
+      }
+    }
+
+    // 检查答案并给予即时反馈
+    function checkAnswer(selectedIndex) {
+      const frame = frames[currentFrameIndex];
+      const buttons = document.querySelectorAll('#quiz-options button');
+      const feedback = document.getElementById('quiz-feedback');
+
+      buttons.forEach(b => b.classList.remove('correct', 'wrong'));
+
+      if (selectedIndex === frame.quiz.answerIndex) {
+        buttons[selectedIndex].classList.add('correct');
+        feedback.innerHTML = `<span class="text-[#00F5A0]">✓ ${frame.quiz.feedbackOk}</span>`;
+        completedFrames.add(currentFrameIndex);
+        playSynthTone({ freq: 523, endFreq: 784, type: 'sine', duration: 0.25 });
+        playSynthTone({ freq: 784, endFreq: 1046, type: 'sine', duration: 0.3, delay: 0.14 });
+        renderProgress();
+        document.getElementById('btn-next').disabled = false;
+      } else {
+        buttons[selectedIndex].classList.add('wrong');
+        feedback.innerHTML = `<span class="text-[#FF5E7E]">✕ ${frame.quiz.feedbackNo}</span>`;
+        playSynthTone({ freq: 190, endFreq: 130, type: 'sawtooth', duration: 0.22 });
+      }
+    }
+
+    function goPrevFrame() {
+      if (currentFrameIndex > 0) {
+        currentFrameIndex--;
+        renderFrame();
+      }
+    }
+
+    function goNextFrame() {
+      if (currentFrameIndex < frames.length - 1) {
+        currentFrameIndex++;
+        renderFrame();
+      } else {
+        switchMode('sandbox');
+      }
+    }
+
+    // 切换模式：学习 / 沙盒
+    function switchMode(mode) {
+      currentMode = mode;
+      const learnView = document.getElementById('learn-view');
+      const progressSec = document.getElementById('progress-section');
+      const sandboxView = document.getElementById('sandbox-view');
+      const tabLearn = document.getElementById('tab-learn');
+      const tabSandbox = document.getElementById('tab-sandbox');
+
+      if (mode === 'learn') {
+        learnView.classList.remove('hidden');
+        progressSec.classList.remove('hidden');
+        sandboxView.classList.add('hidden');
+        tabLearn.className = 'px-4 py-2 rounded-lg text-sm font-medium transition-all bg-cyan-400/20 text-[#00F0FF] border border-cyan-400/40';
+        tabSandbox.className = 'px-4 py-2 rounded-lg text-sm font-medium transition-all text-slate-300 hover:text-white border border-transparent';
+      } else {
+        learnView.classList.add('hidden');
+        progressSec.classList.add('hidden');
+        sandboxView.classList.remove('hidden');
+        sandboxView.classList.add('flex');
+        tabSandbox.className = 'px-4 py-2 rounded-lg text-sm font-medium transition-all bg-cyan-400/20 text-[#00F0FF] border border-cyan-400/40';
+        tabLearn.className = 'px-4 py-2 rounded-lg text-sm font-medium transition-all text-slate-300 hover:text-white border border-transparent';
+      }
+    }
+
+    // =========================================================
+    // 4. 星轨铭文合成器 / 翻译沙盒
+    // =========================================================
+    const sbData = {
+      vowels: [
+        { glyph: '●', latin: 'a', meaning: '实体/星球', key: 'a' },
+        { glyph: '○', latin: 'o', meaning: '引力/环绕', key: 'o' },
+        { glyph: '◌', latin: 'u', meaning: '虚空/暗物质', key: 'u' },
+        { glyph: '✦', latin: 'i', meaning: '光/信号/意识', key: 'i' }
+      ],
+      consonants: [
+        { glyph: '◇', latin: 'k', meaning: '撞击/突变', key: 'k' },
+        { glyph: '≈', latin: 's', meaning: '扩散/流逝', key: 's' },
+        { glyph: '(( ))', latin: 'v', meaning: '振动/共鸣', key: 'v' },
+        { glyph: '━', latin: 'n', meaning: '稳定/静止', key: 'n' }
+      ],
+      distances: [
+        { id: 'none', label: '无外框', open: '', close: '', prefix: '', desc: '' },
+        { id: 'zi', label: '此刻 [ ]', open: '[ ', close: ' ]', prefix: 'zi-', desc: '此刻（零光距）' },
+        { id: 'nu', label: '近距 ( )', open: '( ', close: ' )', prefix: 'nu-', desc: '刚刚/即将（近光距）' },
+        { id: 'or', label: '远距 《 》', open: '《 ', close: ' 》', prefix: 'ōr-', desc: '遥远时空（远光距）' }
+      ],
+      modifiers: [
+        { id: 'up', glyph: '↗', latin: '↗', meaning: '靠近/升调', key: 'up', type: 'trend' },
+        { id: 'flat', glyph: '→', latin: '→', meaning: '恒定/平调', key: 'flat', type: 'trend' },
+        { id: 'down', glyph: '↘', latin: '↘', meaning: '远离/降调', key: 'down', type: 'trend' },
+        { id: 'm', glyph: '∴', latin: '-m', meaning: '聚落/复数', key: 'm', type: 'token' },
+        { id: 'vvv', glyph: '((( )))', latin: '-vvv', meaning: '强烈情绪共振', key: 'vvv', type: 'emo' }
+      ]
+    };
+
+    let sbTokens = [];
+    let sbDistance = 'none';
+    let sbTrend = null;
+    let sbEmotion = false;
+
+    function initSandboxUI() {
+      const renderBtns = (containerId, list, onClickFn) => {
+        const el = document.getElementById(containerId);
+        el.innerHTML = '';
+        list.forEach(item => {
+          const btn = document.createElement('button');
+          btn.className = 'px-3 py-2.5 rounded-xl bg-slate-950/70 border border-cyan-400/20 hover:border-[#00F0FF] hover:bg-cyan-400/10 transition text-left flex flex-col';
+          btn.innerHTML = `
+            <span class="text-[#00F0FF] text-base leading-none">${item.glyph || item.label}</span>
+            <span class="text-[11px] text-slate-400 mt-1.5">${item.latin ? item.latin + ' · ' : ''}${item.meaning || ''}</span>
+          `;
+          btn.onclick = () => onClickFn(item);
+          el.appendChild(btn);
+        });
+      };
+
+      renderBtns('sb-vowels', sbData.vowels, item => {
+        sbTokens.push(item);
+        playSoundByKey(item.key);
+        renderSandboxOutput();
+      });
+
+      renderBtns('sb-consonants', sbData.consonants, item => {
+        sbTokens.push(item);
+        playSoundByKey(item.key);
+        renderSandboxOutput();
+      });
+
+      const distEl = document.getElementById('sb-distance');
+      distEl.innerHTML = '';
+      sbData.distances.forEach(d => {
+        const btn = document.createElement('button');
+        btn.className = 'px-2 py-2.5 rounded-xl bg-slate-950/70 border border-cyan-400/20 hover:border-[#00F0FF] hover:bg-cyan-400/10 transition text-xs text-slate-200';
+        btn.textContent = d.label;
+        btn.onclick = () => {
+          sbDistance = d.id;
+          if (d.id !== 'none') playSoundByKey(d.id);
+          renderSandboxOutput();
+        };
+        distEl.appendChild(btn);
+      });
+
+      renderBtns('sb-modifiers', sbData.modifiers, item => {
+        if (item.type === 'trend') {
+          sbTrend = sbTrend === item.id ? null : item.id;
+        } else if (item.type === 'emo') {
+          sbEmotion = !sbEmotion;
+        } else {
+          sbTokens.push(item);
+        }
+        playSoundByKey(item.key);
+        renderSandboxOutput();
+      });
+    }
+
+    function renderSandboxOutput() {
+      const visualEl = document.getElementById('sandbox-visual');
+      const latinEl = document.getElementById('sandbox-latin');
+      const meaningEl = document.getElementById('sandbox-meaning');
+
+      if (sbTokens.length === 0 && sbDistance === 'none' && !sbTrend && !sbEmotion) {
+        visualEl.textContent = '—';
+        latinEl.textContent = '点击下方图元开始编织星轨铭文';
+        meaningEl.textContent = '实时直译解析将显示在这里';
+        return;
+      }
+
+      const distObj = sbData.distances.find(d => d.id === sbDistance);
+      const trendObj = sbData.modifiers.find(m => m.id === sbTrend);
+
+      let glyphCore = sbTokens.map(t => t.glyph).join(' ');
+      if (!glyphCore) glyphCore = '◯';
+      let visual = `${distObj.open}${glyphCore}${distObj.close}`;
+      if (trendObj) visual += `  ${trendObj.glyph}`;
+      if (sbEmotion) visual = `(((  ${visual}  )))`;
+
+      let latinCore = sbTokens.map(t => t.latin).join('-');
+      let latin = `${distObj.prefix}${latinCore || '…'}${sbEmotion ? '-vvv' : ''}${trendObj ? ' ' + trendObj.glyph : ''}`;
+
+      const meanings = [];
+      if (distObj.desc) meanings.push(distObj.desc);
+      if (sbTokens.length > 0) meanings.push(sbTokens.map(t => t.meaning.split('/')[0]).join(' + '));
+      if (trendObj) meanings.push(trendObj.meaning);
+      if (sbEmotion) meanings.push('伴随强烈情绪共振');
+
+      visualEl.textContent = visual;
+      latinEl.textContent = latin;
+      meaningEl.textContent = '直译：' + (meanings.join(' · ') || '等待核心图元');
+    }
+
+    function playSandboxAudio() {
+      let delay = 0;
+      if (sbDistance !== 'none') {
+        playSoundByKey(sbDistance);
+        delay += 220;
+      }
+      sbTokens.forEach(t => {
+        setTimeout(() => playSoundByKey(t.key), delay);
+        delay += 240;
+      });
+      if (sbEmotion) {
+        setTimeout(() => playSoundByKey('vvv'), delay);
+        delay += 280;
+      }
+      if (sbTrend) {
+        setTimeout(() => playSoundByKey(sbTrend), delay);
+      }
+      if (delay === 0) {
+        playSoundByKey('i');
+      }
+    }
+
+    function undoSandbox() {
+      if (sbTokens.length > 0) {
+        sbTokens.pop();
+        renderSandboxOutput();
+      }
+    }
+
+    function clearSandbox() {
+      sbTokens = [];
+      sbDistance = 'none';
+      sbTrend = null;
+      sbEmotion = false;
+      renderSandboxOutput();
+    }
+
+    function loadPreset(type) {
+      clearSandbox();
+      if (type === 'hello') {
+        sbDistance = 'zi';
+        sbTokens = [
+          { glyph: '✦', latin: 'ī', meaning: '光/信号', key: 'i' },
+          { glyph: '≈', latin: 's', meaning: '扩散', key: 's' },
+          { glyph: '(( ))', latin: 'v', meaning: '共鸣', key: 'v' },
+          { glyph: '○', latin: 'ō', meaning: '引力', key: 'o' },
+          { glyph: '●', latin: 'a', meaning: '实体', key: 'a' }
+        ];
+        sbTrend = 'up';
+      } else if (type === 'idea') {
+        sbDistance = 'zi';
+        sbTokens = [
+          { glyph: '◇', latin: 'k', meaning: '撞击/突变', key: 'k' },
+          { glyph: '●', latin: 'ā', meaning: '实体', key: 'a' },
+          { glyph: '✦', latin: 'ī', meaning: '光/信号', key: 'i' },
+          { glyph: '≈', latin: 's', meaning: '扩散', key: 's' }
+        ];
+        sbEmotion = true;
+      }
+      renderSandboxOutput();
+      playSandboxAudio();
+    }
+
+    function copySandboxText() {
+      const text = `${document.getElementById('sandbox-visual').textContent}  (${document.getElementById('sandbox-latin').textContent})`;
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        const toast = document.getElementById('sandbox-toast');
+        toast.textContent = '✓ 已复制星轨铭文到剪贴板';
+        toast.style.opacity = '1';
+        setTimeout(() => { toast.style.opacity = '0'; }, 2000);
+      } catch (e) {
+        console.warn('Copy failed', e);
+      }
+      document.body.removeChild(textarea);
+    }
+
+    // 初始化
+    renderFrame();
+    initSandboxUI();
+  </script>
+</body>
+</html>
